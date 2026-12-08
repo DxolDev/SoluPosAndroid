@@ -33,6 +33,9 @@ class DemoCatalogService : StoreConnection {
         return LookupResolver.resolve(query, catalog)
     }
 
+    /** La demo no tiene imágenes: la hoja se ve igual que un producto sin foto. */
+    override suspend fun image(info: PriceInfo): ByteArray? = null
+
     override suspend fun searchByName(text: String): NameSearchResult {
         delay(400)
         val term = text.trim().lowercase()

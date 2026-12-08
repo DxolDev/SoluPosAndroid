@@ -41,7 +41,8 @@ private fun info(id: Long, name: String, number: String? = null, price: String =
 private class FakeTransport(
     private val search: Map<String, List<Any>> = emptyMap(),
     private val info: Map<Long, List<Any>> = emptyMap(),
-    private val login: List<Any> = listOf(home)
+    private val login: List<Any> = listOf(home),
+    private val image: Map<Long, List<Any>> = emptyMap()
 ) : HttpTransport {
     private val served = mutableMapOf<String, Int>()
     val requests = mutableListOf<HttpRequest>()
@@ -52,6 +53,7 @@ private class FakeTransport(
         val (key, steps) = when {
             request.form != null -> "login" to login
             "get_info/" in request.url -> request.url.substringAfterLast('/').let { "info:$it" to info[it.toLong()] }
+            "view_cacheable/" in request.url -> request.url.substringAfterLast('/').let { "image:$it" to image[it.toLong()] }
             else -> term(request).let { "search:$it" to search[it] }
         }
         steps ?: error("Petición no esperada: ${request.url}")
@@ -69,6 +71,7 @@ private class FakeTransport(
         when {
             it.form != null -> "login"
             "get_info/" in it.url -> "info"
+            "view_cacheable/" in it.url -> "image"
             else -> "search"
         }
     }
@@ -78,6 +81,10 @@ private class FakeTransport(
 
     private fun term(request: HttpRequest) = URLDecoder.decode(request.url.substringAfter("term="), "UTF-8")
 }
+
+private val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+private val imageOk = HttpResponse(200, "$BASE/index.php/app_files/view_cacheable/18", jpeg, "image/jpeg")
+private val unauthorized = HttpResponse(401, "$BASE/index.php/app_files/view_cacheable/18", ByteArray(0), null)
 
 class PosCatalogServiceTest {
     private val config = StoreConfig((StoreUrl.parse("soluticgt.com/demo") as StoreUrlResult.Valid).url, "caja1", "s3cr3t")
@@ -229,6 +236,46 @@ class PosCatalogServiceTest {
     @Test fun codigoNoReconocidoNoConsulta() = runBlocking {
         val t = FakeTransport()
         assertEquals(LookupResult.Unrecognized, service(t).lookup(CodeQuery.Unrecognized))
+        assertEquals(emptyList<HttpRequest>(), t.requests)
+    }
+
+    // --- Imagen ---
+    private val withImage = com.solupos.escaner.pricecheck.PriceInfo(112, null, "Con foto", BigDecimal.ONE, imageId = 18)
+
+    @Test fun imagenConSesionValida() = runBlocking {
+        val t = FakeTransport(image = mapOf(18L to listOf(imageOk)))
+        assertTrue(jpeg.contentEquals(service(t).image(withImage)))
+        assertEquals(listOf("image"), t.kinds)
+    }
+
+    @Test fun imagen401IniciaSesionYReintentaUnaVez() = runBlocking {
+        val t = FakeTransport(image = mapOf(18L to listOf(unauthorized, imageOk)))
+        assertTrue(jpeg.contentEquals(service(t).image(withImage)))
+        assertEquals(listOf("image", "login", "image"), t.kinds)
+    }
+
+    @Test fun imagen401DosVecesEsNull() = runBlocking {
+        val t = FakeTransport(image = mapOf(18L to listOf(unauthorized)))
+        assertNull(service(t).image(withImage))
+        assertEquals(listOf("image", "login", "image"), t.kinds)
+    }
+
+    @Test fun imagenInexistente405EsNull() = runBlocking {
+        val t = FakeTransport(image = mapOf(18L to listOf(HttpResponse(405, "$BASE/x", "<html>405</html>"))))
+        assertNull(service(t).image(withImage))
+    }
+
+    @Test fun imagenQueNoEsImagenEsNull() = runBlocking {
+        assertNull(service(FakeTransport(image = mapOf(18L to listOf(json("<html></html>"))))).image(withImage))
+    }
+
+    @Test fun imagenSinRedEsNull() = runBlocking {
+        assertNull(service(FakeTransport(image = mapOf(18L to listOf(IOException())))).image(withImage))
+    }
+
+    @Test fun sinImagenNoConsulta() = runBlocking {
+        val t = FakeTransport()
+        assertNull(service(t).image(withImage.copy(imageId = null)))
         assertEquals(emptyList<HttpRequest>(), t.requests)
     }
 

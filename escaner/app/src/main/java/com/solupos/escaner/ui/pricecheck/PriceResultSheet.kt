@@ -41,7 +41,8 @@ fun PriceResultSheet(
     scannedCode: String,
     today: LocalDate,
     onClose: () -> Unit,
-    onScanAnother: () -> Unit
+    onScanAnother: () -> Unit,
+    loadImage: suspend (PriceInfo) -> ByteArray?
 ) {
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(
@@ -52,7 +53,7 @@ fun PriceResultSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (result is LookupResult.Found) {
-                FoundContent(result.info, today)
+                FoundContent(result.info, today, loadImage)
             } else {
                 val msg = result.message()
                 Text(
@@ -78,8 +79,10 @@ fun PriceResultSheet(
 }
 
 @Composable
-private fun FoundContent(info: PriceInfo, today: LocalDate) {
+private fun FoundContent(info: PriceInfo, today: LocalDate, loadImage: suspend (PriceInfo) -> ByteArray?) {
     val promo = info.activePromo(today)
+    // El precio se ve de inmediato; la imagen llega después, si existe.
+    ProductImage(info, loadImage)
     Text(
         info.itemNumber ?: info.itemId.toString(), fontFamily = FontFamily.Monospace, fontSize = 12.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant

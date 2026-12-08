@@ -85,6 +85,12 @@ class PosCatalogService(
         }
     }
 
+    /** Sin el mutex: la imagen se pide después del precio y no debe retrasar la siguiente consulta. */
+    override suspend fun image(info: PriceInfo): ByteArray? {
+        val id = info.imageId ?: return null
+        return (call(PosEndpoints.imageRequest(config.store, id), PosItemParser::parseImage) as? PosCall.Ok)?.value
+    }
+
     /** Etiqueta generada: get_info directo; la existencia sale de buscar por el nombre. */
     private suspend fun lookupById(id: Long): LookupResult {
         val info = when (val i = info(id)) {
@@ -129,22 +135,22 @@ class PosCatalogService(
     }
 
     private suspend fun candidates(term: String) =
-        call(PosEndpoints.searchRequest(config.store, term), PosItemParser::parseCandidates)
+        call(PosEndpoints.searchRequest(config.store, term)) { PosItemParser.parseCandidates(it.body) }
 
-    private suspend fun info(id: Long) = call(PosEndpoints.infoRequest(config.store, id), PosItemParser::parseInfo)
+    private suspend fun info(id: Long) = call(PosEndpoints.infoRequest(config.store, id)) { PosItemParser.parseInfo(it.body) }
 
-    private suspend fun <T : Any> call(request: HttpRequest, parse: (String) -> T?): PosCall<T> =
+    private suspend fun <T : Any> call(request: HttpRequest, parse: (HttpResponse) -> T?): PosCall<T> =
         withContext(io) { callBlocking(request, parse) }
 
-    private fun <T : Any> callBlocking(request: HttpRequest, parse: (String) -> T?): PosCall<T> = try {
+    private fun <T : Any> callBlocking(request: HttpRequest, parse: (HttpResponse) -> T?): PosCall<T> = try {
         val first = transport.execute(request)
-        if (!PosEndpoints.isLoginPage(first)) {
+        if (!PosEndpoints.isSessionExpired(first)) {
             parsed(first, parse)
         } else {
             when (loginBlocking()) {
                 LoginCheck.Ok -> {
                     val retry = transport.execute(request)
-                    if (PosEndpoints.isLoginPage(retry)) PosCall.Failed(PosError.Unauthorized) else parsed(retry, parse)
+                    if (PosEndpoints.isSessionExpired(retry)) PosCall.Failed(PosError.Unauthorized) else parsed(retry, parse)
                 }
                 LoginCheck.Offline -> PosCall.Failed(PosError.Offline)
                 LoginCheck.WrongCredentials, LoginCheck.StoreNotFound -> PosCall.Failed(PosError.Unauthorized)
@@ -154,8 +160,8 @@ class PosCatalogService(
         PosCall.Failed(PosError.Offline)
     }
 
-    private fun <T : Any> parsed(response: HttpResponse, parse: (String) -> T?): PosCall<T> =
-        parse(response.body)?.let { PosCall.Ok(it) } ?: PosCall.Failed(PosError.Unexpected)
+    private fun <T : Any> parsed(response: HttpResponse, parse: (HttpResponse) -> T?): PosCall<T> =
+        parse(response)?.let { PosCall.Ok(it) } ?: PosCall.Failed(PosError.Unexpected)
 
     private fun loginBlocking(): LoginCheck = try {
         val response = transport.execute(PosEndpoints.loginRequest(config.store, config.username, config.password))

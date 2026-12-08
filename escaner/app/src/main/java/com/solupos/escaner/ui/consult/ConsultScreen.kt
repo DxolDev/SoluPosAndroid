@@ -195,7 +195,10 @@ fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettin
         ) { Text("Consultando…", color = Color.White, fontSize = 24.sp) }
 
         is ConsultState.Showing ->
-            PriceResultSheet(result = s.result, scannedCode = s.code, today = today, onClose = ::reset, onScanAnother = ::reset)
+            PriceResultSheet(
+                result = s.result, scannedCode = s.code, today = today,
+                onClose = ::reset, onScanAnother = ::reset, loadImage = catalog::image
+            )
 
         is ConsultState.Matches -> MatchesSheet(
             matches = s,

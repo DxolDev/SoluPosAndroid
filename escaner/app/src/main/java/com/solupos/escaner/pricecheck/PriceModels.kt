@@ -13,7 +13,9 @@ data class PriceInfo(
     val promoStart: LocalDate? = null,
     val promoEnd: LocalDate? = null,
     /** Existencia total; null si no se conoce. */
-    val quantity: BigDecimal? = null
+    val quantity: BigDecimal? = null,
+    /** Imagen del producto en el POS; null si no tiene. */
+    val imageId: Long? = null
 ) {
     /** Nombre sin tabulaciones ni espacios sobrantes (la API los trae a veces). */
     val displayName: String get() = name.replace(Regex("\\s+"), " ").trim()
@@ -57,4 +59,6 @@ sealed interface NameSearchResult {
 interface CatalogService {
     suspend fun lookup(query: CodeQuery): LookupResult
     suspend fun searchByName(text: String): NameSearchResult
+    /** Bytes de la imagen del producto, o null si no tiene o falla. Nunca bloquea el precio. */
+    suspend fun image(info: PriceInfo): ByteArray?
 }
