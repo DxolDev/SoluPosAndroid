@@ -42,6 +42,13 @@ object PosEndpoints {
         return path.endsWith(LOGIN_PATH) || response.body.contains(LOGIN_FORM_MARKER)
     }
 
+    /** Tras enviar usuario y contraseña: éxito si la página final ya no trae el formulario de login. */
+    fun loginAccepted(response: HttpResponse): Boolean =
+        response.status in 200..299 && !response.body.contains(LOGIN_FORM_MARKER)
+
+    /** La dirección responde pero ahí no hay un POS. */
+    fun isMissingStore(response: HttpResponse): Boolean = response.status == 404
+
     /** Términos con que se busca un código; los candidatos pasan luego por LookupResolver. */
     fun searchTerms(query: CodeQuery): List<String> = when (query) {
         is CodeQuery.ById -> listOf(query.id.toString())
