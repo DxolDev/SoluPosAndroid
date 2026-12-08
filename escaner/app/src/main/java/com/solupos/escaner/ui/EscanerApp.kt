@@ -56,7 +56,12 @@ fun EscanerApp(configStore: ConfigStore, pinStore: KioskPinStore) {
             onBack = { inSettings = false }
         )
 
-        else -> ConsultScreen(catalog = connection, pinStore = pinStore, onOpenSettings = { inSettings = true })
+        else -> ConsultScreen(
+            catalog = connection,
+            pinStore = pinStore,
+            onOpenSettings = { inSettings = true },
+            onCloseApp = { activity?.closeApp() }
+        )
     }
 }
 
@@ -68,4 +73,10 @@ private fun Activity.applyLockTask(locked: Boolean) {
         if (locked && !isLocked) startLockTask()
         if (!locked && isLocked) stopLockTask()
     }
+}
+
+/** Cierra la app aunque esté fijada en pantalla: suelta el modo quiosco y quita la tarea. */
+private fun Activity.closeApp() {
+    runCatching { stopLockTask() }
+    finishAndRemoveTask()
 }

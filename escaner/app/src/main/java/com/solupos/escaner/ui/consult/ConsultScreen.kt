@@ -2,6 +2,14 @@ package com.solupos.escaner.ui.consult
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -104,13 +112,19 @@ private fun ConsultState.secondsVisible(): Long? = when (this) {
  */
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettings: () -> Unit) {
+fun ConsultScreen(
+    catalog: CatalogService,
+    pinStore: KioskPinStore,
+    onOpenSettings: () -> Unit,
+    onCloseApp: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     var state by remember { mutableStateOf<ConsultState>(ConsultState.Idle) }
     var text by remember { mutableStateOf("") }
     var interactions by remember { mutableIntStateOf(0) }
-    var showPin by remember { mutableStateOf(false) }
+    /** Acción que espera el PIN: abrir Ajustes o cerrar la app. null = sin diálogo. */
+    var pinFor by remember { mutableStateOf<PinAction?>(null) }
     val permission = rememberPermissionState(android.Manifest.permission.CAMERA)
 
     LaunchedEffect(Unit) { if (!permission.status.isGranted) permission.launchPermissionRequest() }
@@ -151,7 +165,11 @@ fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettin
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        Header(onLongHold = { showPin = true })
+        Header(
+            onLongHold = { pinFor = PinAction.Settings },
+            onSettings = { pinFor = PinAction.Settings },
+            onClose = { pinFor = PinAction.Close }
+        )
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,13 +228,19 @@ fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettin
         ConsultState.Idle -> Unit
     }
 
-    if (showPin) {
-        PinDialog(pinStore = pinStore, onDismiss = { showPin = false }, onOk = { showPin = false; onOpenSettings() })
+    pinFor?.let { action ->
+        PinDialog(pinStore = pinStore, onDismiss = { pinFor = null }, onOk = {
+            pinFor = null
+            when (action) {
+                PinAction.Settings -> onOpenSettings()
+                PinAction.Close -> onCloseApp()
+            }
+        })
     }
 }
 
 @Composable
-private fun Header(onLongHold: () -> Unit) {
+private fun Header(onLongHold: () -> Unit, onSettings: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     Box(
         modifier = Modifier
@@ -239,8 +263,29 @@ private fun Header(onLongHold: () -> Unit) {
                     })
                 }
         )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            HeaderButton(Icons.Filled.Settings, "Configurar", onSettings)
+            HeaderButton(Icons.Filled.Close, "Cerrar la aplicación", onClose)
+        }
     }
 }
+
+/** Botón discreto del personal en la cabecera; siempre pasa por el PIN. */
+@Composable
+private fun HeaderButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(36.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.15f))
+    ) {
+        Icon(icon, contentDescription = description, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** Lo que se hace después de un PIN correcto. */
+private enum class PinAction { Settings, Close }
 
 @Composable
 private fun CameraArea(
@@ -260,7 +305,7 @@ private fun CameraArea(
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                 Text(
-                    "Se necesita permiso de cámara para escanear. También puede escribir el código o el nombre abajo.",
+                    "Se necesita permiso de cámara para escanear. También puede escribir el código o el nombre arriba.",
                     color = Color.White, textAlign = TextAlign.Center
                 )
                 Button(onClick = onRequestPermission, modifier = Modifier.padding(top = 12.dp)) {
