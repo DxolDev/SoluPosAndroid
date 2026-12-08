@@ -28,6 +28,15 @@ class PosProtocolTest {
         assertNull(r.form)
     }
 
+    @Test fun lasRutasConservanLaRutaDeLaTienda() {
+        val demo = (StoreUrl.parse("soluticgt.com/demo") as StoreUrlResult.Valid).url
+        assertEquals("https://soluticgt.com/demo/index.php/login", PosEndpoints.loginRequest(demo, "u", "p").url)
+        assertEquals("https://soluticgt.com/demo/index.php/items/item_search?term=806",
+            PosEndpoints.searchRequest(demo, "806").url)
+        assertTrue(PosEndpoints.isLoginPage(HttpResponse(200,
+            "https://soluticgt.com/demo/index.php/login?continue=items%2Fitem_search", "<html></html>")))
+    }
+
     @Test fun terminosPorCodigo() {
         assertEquals(listOf("187"), PosEndpoints.searchTerms(CodeQuery.ById(187)))
         assertEquals(listOf("011418218703", "0011418218703"),

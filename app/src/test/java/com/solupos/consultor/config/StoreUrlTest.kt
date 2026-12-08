@@ -29,6 +29,14 @@ class StoreUrlTest {
     @Test fun rutaDelPosSeQuita() =
         assertEquals("https://avitec.soluticgt.com", base("https://avitec.soluticgt.com/index.php/login"))
 
+    @Test fun tiendaEnUnaRutaConservaLaRuta() {
+        assertEquals("https://soluticgt.com/demo", base("https://soluticgt.com/demo/"))
+        assertEquals("https://soluticgt.com/demo", base("soluticgt.com/demo"))
+    }
+
+    @Test fun rutaDelPosSeCortaDesdeIndexPhp() =
+        assertEquals("https://soluticgt.com/demo", base("https://soluticgt.com/demo/index.php/login"))
+
     @Test fun otroDominioHttpsSeRespeta() =
         assertEquals("https://pos.otrodominio.com", base("https://pos.otrodominio.com"))
 

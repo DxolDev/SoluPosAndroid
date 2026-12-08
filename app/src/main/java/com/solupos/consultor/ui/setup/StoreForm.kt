@@ -38,7 +38,7 @@ fun StoreFields(
         OutlinedTextField(
             value = url, onValueChange = onUrl, modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text("Tienda") },
-            supportingText = { Text("Solo el nombre (por ejemplo: avitec) o la dirección https") },
+            supportingText = { Text("Ej.: soluticgt.com/demo o avitec") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
         )
         OutlinedTextField(
