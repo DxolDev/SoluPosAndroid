@@ -26,7 +26,7 @@ class UrlConnectionTransport(private val timeoutMs: Int = 15_000) : HttpTranspor
             connection.connectTimeout = timeoutMs
             connection.readTimeout = timeoutMs
             connection.instanceFollowRedirects = true
-            connection.setRequestProperty("Accept", "application/json, text/html")
+            connection.setRequestProperty("Accept", "application/json, text/html, image/*")
             request.form?.let { form ->
                 connection.requestMethod = "POST"
                 connection.doOutput = true
@@ -35,8 +35,8 @@ class UrlConnectionTransport(private val timeoutMs: Int = 15_000) : HttpTranspor
             }
             val status = connection.responseCode
             val stream = if (status >= 400) connection.errorStream else connection.inputStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            return HttpResponse(status, connection.url.toString(), body)
+            val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
+            return HttpResponse(status, connection.url.toString(), bytes, connection.contentType)
         } finally {
             connection.disconnect()
         }
