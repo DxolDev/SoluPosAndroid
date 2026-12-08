@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Genera el AAB firmado de SoluPos Consultor para Google Play (macOS/Linux).
+# Genera el AAB firmado de SoluPos Escáner para Google Play (macOS/Linux).
 # Usa el mismo keystore que SoluPos. Uso: ./build-release.sh   (pide la contraseña, no se guarda)
 set -euo pipefail
 
@@ -14,6 +14,6 @@ read -r -s -p "Contraseña del keystore: " pass; echo
 export SOLUPOS_KEYSTORE_PASSWORD="$pass" SOLUPOS_KEY_PASSWORD="$pass"
 
 ./gradlew bundleRelease --console=plain
-out="$PWD/app/build/outputs/bundle/release/solupos-consultor-release.aab"
+out="$PWD/app/build/outputs/bundle/release/solupos-escaner-release.aab"
 cp app/build/outputs/bundle/release/app-release.aab "$out"
 echo "AAB: $out"

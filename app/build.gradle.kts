@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.solupos.consultor"
+    namespace = "com.solupos.escaner"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -12,7 +12,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.solupos.consultor"
+        applicationId = "com.solupos.escaner"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

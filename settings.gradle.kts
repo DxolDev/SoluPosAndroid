@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SoluPosConsultor"
+rootProject.name = "SoluPosEscaner"
 include(":app")
