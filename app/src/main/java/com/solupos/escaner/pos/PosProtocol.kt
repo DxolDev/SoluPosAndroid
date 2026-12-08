@@ -17,8 +17,12 @@ package com.solupos.escaner.pos
 //   `label` mezcla número, nombre y precio: NO se lee.
 // - GET {base}/index.php/items/get_info/{id}: objeto JSON (~84 campos). Se
 //   leen item_id, name, item_number, unit_price, promo_price, start_date,
-//   end_date y deleted. No trae existencia. Trae cost_price, que se ignora.
-//   Un id inexistente responde 200 con name "".
+//   end_date, deleted, main_image_id e image_id. No trae existencia. Trae cost_price, que se ignora.
+//   Un id inexistente responde 200 con name "". La imagen es main_image_id o,
+//   si falta, image_id (texto, p. ej. "18", o null).
+// - GET {base}/index.php/app_files/view_cacheable/{image_id}: 200 image/jpeg.
+//   Requiere sesión: sin cookie responde 401 con cuerpo vacío; un id
+//   inexistente responde 405 text/html.
 
 import com.solupos.escaner.config.StoreUrl
 import com.solupos.escaner.pricecheck.PriceInfo
@@ -58,6 +62,10 @@ object PosEndpoints {
 
     fun infoRequest(store: StoreUrl, itemId: Long) = HttpRequest(url = store.base + INFO_PATH + itemId)
 
+    private const val IMAGE_PATH = "/index.php/app_files/view_cacheable/"
+
+    fun imageRequest(store: StoreUrl, imageId: Long) = HttpRequest(url = store.base + IMAGE_PATH + imageId)
+
     /** Tras enviar usuario y contraseña: éxito si la página final ya no trae el formulario de login. */
     fun loginAccepted(response: HttpResponse): Boolean =
         response.status in 200..299 && !response.body.contains(LOGIN_FORM_MARKER)
@@ -87,6 +95,7 @@ object PosItemParser {
     private const val PROMO_END_KEY = "end_date"
     private const val DELETED_KEY = "deleted"
     private const val DELETED = "1"
+    private val IMAGE_KEYS = listOf("main_image_id", "image_id")
 
     // ambos
     private const val NUMBER_KEY = "item_number"
@@ -124,7 +133,8 @@ object PosItemParser {
                 regularPrice = price,
                 promoPrice = json.decimal(PROMO_PRICE_KEY),
                 promoStart = json.date(PROMO_START_KEY),
-                promoEnd = json.date(PROMO_END_KEY)
+                promoEnd = json.date(PROMO_END_KEY),
+                imageId = IMAGE_KEYS.firstNotNullOfOrNull { json.text(it)?.toLongOrNull() }
             )
         )
     }

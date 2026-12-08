@@ -123,4 +123,20 @@ class PosProtocolTest {
         assertNull(PosItemParser.parseInfo("<html>Error</html>"))
         assertNull(PosItemParser.parseInfo("[]"))
     }
+
+    // --- Imagen ---
+    @Test fun imagenUsaViewCacheable() =
+        assertEquals("https://avitec.soluticgt.com/index.php/app_files/view_cacheable/18",
+            PosEndpoints.imageRequest(store, 18).url)
+
+    @Test fun imagenPrincipalTienePrioridad() =
+        assertEquals(18L, (PosItemParser.parseInfo(info(",\"main_image_id\":\"18\",\"image_id\":\"7\"")) as ItemInfo.Found).info.imageId)
+
+    @Test fun sinImagenPrincipalSeUsaImageId() =
+        assertEquals(7L, (PosItemParser.parseInfo(info(",\"main_image_id\":null,\"image_id\":\"7\"")) as ItemInfo.Found).info.imageId)
+
+    @Test fun sinImagenEsNull() {
+        assertNull((PosItemParser.parseInfo(info(",\"main_image_id\":null,\"image_id\":null")) as ItemInfo.Found).info.imageId)
+        assertNull((PosItemParser.parseInfo(info(",\"main_image_id\":\"\"")) as ItemInfo.Found).info.imageId)
+    }
 }
