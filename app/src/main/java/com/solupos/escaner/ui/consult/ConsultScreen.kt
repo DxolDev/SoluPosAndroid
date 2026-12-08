@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -158,19 +157,8 @@ fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettin
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                "Escanee su producto",
-                fontSize = 28.sp, fontWeight = FontWeight.Bold, color = HeroGradientTop, textAlign = TextAlign.Center
-            )
-            CameraArea(
-                granted = permission.status.isGranted,
-                active = state == ConsultState.Idle,
-                onCode = ::onScanned,
-                onRequestPermission = { permission.launchPermissionRequest() },
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
             Row(
-                modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -185,6 +173,17 @@ fun ConsultScreen(catalog: CatalogService, pinStore: KioskPinStore, onOpenSettin
                 )
                 Button(onClick = ::onSubmit, enabled = state != ConsultState.Looking) { Text("Buscar") }
             }
+            Text(
+                "Escanee su producto",
+                fontSize = 28.sp, fontWeight = FontWeight.Bold, color = HeroGradientTop, textAlign = TextAlign.Center
+            )
+            CameraArea(
+                granted = permission.status.isGranted,
+                active = state == ConsultState.Idle,
+                onCode = ::onScanned,
+                onRequestPermission = { permission.launchPermissionRequest() },
+                modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
+            )
         }
     }
 
