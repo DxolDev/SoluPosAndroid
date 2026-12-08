@@ -2,7 +2,6 @@ package com.solupos.consultor.pos
 
 import com.solupos.consultor.config.StoreUrl
 import com.solupos.consultor.config.StoreUrlResult
-import com.solupos.consultor.pricecheck.CodeQuery
 import com.solupos.consultor.pricecheck.PriceInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,13 +36,6 @@ class PosProtocolTest {
             "https://soluticgt.com/demo/index.php/login?continue=items%2Fitem_search", "<html></html>")))
     }
 
-    @Test fun terminosPorCodigo() {
-        assertEquals(listOf("187"), PosEndpoints.searchTerms(CodeQuery.ById(187)))
-        assertEquals(listOf("011418218703", "0011418218703"),
-            PosEndpoints.searchTerms(CodeQuery.ByNumber(listOf("011418218703", "0011418218703"))))
-        assertEquals(emptyList<String>(), PosEndpoints.searchTerms(CodeQuery.Unrecognized))
-    }
-
     // --- Sesión caducada ---
     @Test fun redireccionAlLoginEsSesionCaducada() = assertTrue(
         PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/login", "<html></html>"))
@@ -62,54 +54,73 @@ class PosProtocolTest {
         PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/home", "<h1>Bienvenido</h1>"))
     )
 
-    // --- Parser ---
-    @Test fun articuloCompleto() = assertEquals(
-        listOf(PriceInfo(806, "806", "Abrazadera", BigDecimal("20.00"), BigDecimal("15.00"),
-            LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), BigDecimal("490"))),
-        PosItemParser.parse("""[{"item_id":"806","name":"Abrazadera","item_number":"806","unit_price":"20.00",
-            "promo_price":"15.00","start_date":"2026-12-01","end_date":"2026-12-31 00:00:00","quantity":"490"}]""")
+    @Test fun detalleUsaGetInfoConElId() =
+        assertEquals("https://avitec.soluticgt.com/index.php/items/get_info/187", PosEndpoints.infoRequest(store, 187).url)
+
+    // --- item_search (respuesta real de soluticgt.com/demo) ---
+    private val searchFixture = """[
+        {"value":"76","label":"076174928068 (JUEGO DE HERRAMIENTAS ... STANLEY) - Q410.00","image":"x.png",
+         "category":"VEHICULOS","quantity":"100","item_number":"076174928068"},
+        {"value":"187","label":"Maiz (maiz) - Q210.00","quantity":"2360","item_number":null}
+    ]"""
+
+    @Test fun candidatosDeItemSearch() = assertEquals(
+        listOf(
+            SearchCandidate(76, "076174928068", BigDecimal("100")),
+            SearchCandidate(187, null, BigDecimal("2360"))
+        ),
+        PosItemParser.parseCandidates(searchFixture)
     )
 
-    @Test fun camposAlternativos() = assertEquals(
-        listOf(PriceInfo(7, null, "Maíz", BigDecimal("187.5"))),
-        PosItemParser.parse("""[{"value":7,"label":"Maíz","price":187.5}]""")
+    @Test fun candidatoSinIdSeDescartaYSinExistenciaNoSeSabe() = assertEquals(
+        listOf(SearchCandidate(9, null, null)),
+        PosItemParser.parseCandidates("""[{"label":"sin id"},{"value":"9","item_number":""},"texto"]""")
     )
 
-    @Test fun idSimple() =
-        assertEquals(9L, PosItemParser.parse("""[{"id":"9","name":"X","price":"1"}]""")!!.single().itemId)
+    @Test fun existenciaNegativaSeConserva() =
+        assertEquals(BigDecimal("-1"), PosItemParser.parseCandidates("""[{"value":"1","quantity":"-1"}]""")!!.single().quantity)
 
-    @Test fun sinIdNombreOPrecioSeDescarta() = assertEquals(
-        listOf(1L),
-        PosItemParser.parse("""[
-            {"item_id":1,"name":"Bueno","unit_price":"5"},
-            {"name":"Sin id","unit_price":"5"},
-            {"item_id":2,"unit_price":"5"},
-            {"item_id":3,"name":"Sin precio"},
-            {"item_id":4,"name":"Precio raro","unit_price":"abc"},
-            {"item_id":5,"name":"   ","unit_price":"5"},
-            "no soy un objeto"
-        ]""")!!.map { it.itemId }
-    )
+    @Test fun busquedaVaciaEsValida() = assertEquals(emptyList<SearchCandidate>(), PosItemParser.parseCandidates("[]"))
 
-    @Test fun existenciaNegativaEsAgotado() =
-        assertEquals(false, PosItemParser.parse("""[{"item_id":1,"name":"X","unit_price":"1","quantity":"-1"}]""")!!
-            .single().available)
-
-    @Test fun sinExistenciaNoSeSabe() =
-        assertNull(PosItemParser.parse("""[{"item_id":1,"name":"X","unit_price":"1"}]""")!!.single().available)
-
-    @Test fun ofertaYFechasVaciasSeIgnoran() {
-        val item = PosItemParser.parse("""[{"item_id":1,"name":"X","unit_price":"1","item_number":"",
-            "promo_price":null,"start_date":"0000-00-00","end_date":""}]""")!!.single()
-        assertNull(item.itemNumber)
-        assertNull(item.promoPrice)
-        assertNull(item.promoStart)
-        assertNull(item.promoEnd)
+    @Test fun busquedaQueNoEsListaEsNull() {
+        assertNull(PosItemParser.parseCandidates("<html>Error</html>"))
+        assertNull(PosItemParser.parseCandidates("""{"error":"x"}"""))
     }
 
-    @Test fun listaVaciaEsValida() = assertEquals(emptyList<PriceInfo>(), PosItemParser.parse("[]"))
+    // --- get_info ---
+    private fun info(fields: String) = """{"item_id":"187","name":"Maiz","item_number":null,"unit_price":"210.0000000000",
+        "cost_price":"150.0000000000","promo_price":null,"start_date":null,"end_date":null,"deleted":"0"$fields}"""
 
-    @Test fun htmlNoEsUnaLista() = assertNull(PosItemParser.parse("<html>Error</html>"))
+    @Test fun detalleDeGetInfoSinCosto() = assertEquals(
+        ItemInfo.Found(PriceInfo(187, null, "Maiz", BigDecimal("210.0000000000"))),
+        PosItemParser.parseInfo(info(""))
+    )
 
-    @Test fun objetoNoEsUnaLista() = assertNull(PosItemParser.parse("""{"error":"x"}"""))
+    @Test fun detalleConOferta() {
+        val found = PosItemParser.parseInfo("""{"item_id":"1","name":"Abrazadera","item_number":"806",
+            "unit_price":"20.00","cost_price":"9","promo_price":"15.00","start_date":"2026-12-01",
+            "end_date":"2026-12-31 00:00:00","deleted":"0"}""") as ItemInfo.Found
+        assertEquals(PriceInfo(1, "806", "Abrazadera", BigDecimal("20.00"), BigDecimal("15.00"),
+            LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)), found.info)
+    }
+
+    @Test fun nombreVacioEsNoEncontrado() =
+        assertEquals(ItemInfo.Missing, PosItemParser.parseInfo("""{"item_id":"","name":"","unit_price":"","deleted":"0"}"""))
+
+    @Test fun borradoEsNoEncontrado() = assertEquals(ItemInfo.Missing, PosItemParser.parseInfo(info("").replace("\"deleted\":\"0\"", "\"deleted\":\"1\"")))
+
+    @Test fun sinPrecioEsNoEncontrado() =
+        assertEquals(ItemInfo.Missing, PosItemParser.parseInfo("""{"item_id":"5","name":"X","unit_price":null,"deleted":"0"}"""))
+
+    @Test fun ofertaYFechasVaciasSeIgnoran() {
+        val found = PosItemParser.parseInfo(info("").replace("\"start_date\":null", "\"start_date\":\"0000-00-00\"")
+            .replace("\"promo_price\":null", "\"promo_price\":\"\"")) as ItemInfo.Found
+        assertNull(found.info.promoPrice)
+        assertNull(found.info.promoStart)
+    }
+
+    @Test fun detalleQueNoEsObjetoEsNull() {
+        assertNull(PosItemParser.parseInfo("<html>Error</html>"))
+        assertNull(PosItemParser.parseInfo("[]"))
+    }
 }
