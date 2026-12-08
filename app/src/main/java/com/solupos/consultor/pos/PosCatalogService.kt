@@ -1,7 +1,6 @@
 package com.solupos.consultor.pos
 
 import com.solupos.consultor.config.StoreConfig
-import com.solupos.consultor.pricecheck.CatalogService
 import com.solupos.consultor.pricecheck.CodeQuery
 import com.solupos.consultor.pricecheck.LookupResolver
 import com.solupos.consultor.pricecheck.LookupResult
@@ -31,11 +30,11 @@ class PosCatalogService(
     private val config: StoreConfig,
     private val transport: HttpTransport,
     private val io: CoroutineDispatcher = Dispatchers.IO
-) : CatalogService {
+) : StoreConnection {
     // Una consulta a la vez: comparten la cookie de sesión y un reinicio de sesión.
     private val mutex = Mutex()
 
-    suspend fun login(): LoginCheck = withContext(io) { loginBlocking() }
+    override suspend fun login(): LoginCheck = withContext(io) { loginBlocking() }
 
     override suspend fun lookup(query: CodeQuery): LookupResult {
         if (query is CodeQuery.Unrecognized) return LookupResult.Unrecognized

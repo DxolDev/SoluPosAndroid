@@ -29,6 +29,11 @@ class KioskPinStore(
             .apply()
     }
 
+    /** "Borrar configuración" también quita el PIN. */
+    fun clear() {
+        prefs.edit().clear().apply()
+    }
+
     fun lockedSeconds(): Long = ((prefs.getLong(KEY_LOCKED_UNTIL, 0) - now()) / 1000).coerceAtLeast(0)
 
     fun verify(pin: String): PinCheck {
