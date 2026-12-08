@@ -59,4 +59,6 @@ sealed interface NameSearchResult {
 interface CatalogService {
     suspend fun lookup(query: CodeQuery): LookupResult
     suspend fun searchByName(text: String): NameSearchResult
+    /** Bytes de la imagen del producto, o null si no tiene o falla. Nunca bloquea el precio. */
+    suspend fun image(info: PriceInfo): ByteArray?
 }

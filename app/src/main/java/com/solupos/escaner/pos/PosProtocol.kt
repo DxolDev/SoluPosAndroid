@@ -49,15 +49,6 @@ object PosEndpoints {
         url = store.base + SEARCH_PATH + "?term=" + URLEncoder.encode(term, Charsets.UTF_8.name())
     )
 
-    /**
-     * El POS no responde 401: cuando la sesión no vale redirige al login o
-     * devuelve su HTML. Tras iniciar sesión, la misma prueba dice si falló.
-     */
-    fun isLoginPage(response: HttpResponse): Boolean {
-        val path = runCatching { URI(response.finalUrl).path }.getOrNull().orEmpty()
-        return path.endsWith(LOGIN_PATH) || response.body.contains(LOGIN_FORM_MARKER)
-    }
-
     private const val INFO_PATH = "/index.php/items/get_info/"
 
     fun infoRequest(store: StoreUrl, itemId: Long) = HttpRequest(url = store.base + INFO_PATH + itemId)
@@ -65,6 +56,15 @@ object PosEndpoints {
     private const val IMAGE_PATH = "/index.php/app_files/view_cacheable/"
 
     fun imageRequest(store: StoreUrl, imageId: Long) = HttpRequest(url = store.base + IMAGE_PATH + imageId)
+
+    /**
+     * Sesión caducada: el POS redirige al login o devuelve su HTML; las
+     * imágenes responden 401 con cuerpo vacío.
+     */
+    fun isSessionExpired(response: HttpResponse): Boolean {
+        val path = runCatching { URI(response.finalUrl).path }.getOrNull().orEmpty()
+        return response.status == 401 || path.endsWith(LOGIN_PATH) || response.body.contains(LOGIN_FORM_MARKER)
+    }
 
     /** Tras enviar usuario y contraseña: éxito si la página final ya no trae el formulario de login. */
     fun loginAccepted(response: HttpResponse): Boolean =
@@ -138,6 +138,12 @@ object PosItemParser {
             )
         )
     }
+
+    /** Bytes de la imagen solo si la respuesta es 2xx con content-type de imagen. Decodificarla es cosa de la pantalla. */
+    fun parseImage(response: HttpResponse): ByteArray? =
+        response.bytes.takeIf {
+            response.status in 200..299 && response.contentType.orEmpty().startsWith("image/") && it.isNotEmpty()
+        }
 
     /** Texto no vacío del campo, venga como texto o como número. */
     private fun JSONObject.text(key: String): String? {

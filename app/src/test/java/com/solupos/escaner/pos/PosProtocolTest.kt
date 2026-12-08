@@ -32,26 +32,30 @@ class PosProtocolTest {
         assertEquals("https://soluticgt.com/demo/index.php/login", PosEndpoints.loginRequest(demo, "u", "p").url)
         assertEquals("https://soluticgt.com/demo/index.php/items/item_search?term=806",
             PosEndpoints.searchRequest(demo, "806").url)
-        assertTrue(PosEndpoints.isLoginPage(HttpResponse(200,
+        assertTrue(PosEndpoints.isSessionExpired(HttpResponse(200,
             "https://soluticgt.com/demo/index.php/login?continue=items%2Fitem_search", "<html></html>")))
     }
 
     // --- Sesión caducada ---
     @Test fun redireccionAlLoginEsSesionCaducada() = assertTrue(
-        PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/login", "<html></html>"))
+        PosEndpoints.isSessionExpired(HttpResponse(200, "https://avitec.soluticgt.com/index.php/login", "<html></html>"))
     )
 
     @Test fun formularioDeLoginEsSesionCaducada() = assertTrue(
-        PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/items/item_search",
+        PosEndpoints.isSessionExpired(HttpResponse(200, "https://avitec.soluticgt.com/index.php/items/item_search",
             "<form id=\"loginform\" method=\"post\">"))
     )
 
+    @Test fun respuesta401EsSesionCaducada() = assertTrue(
+        PosEndpoints.isSessionExpired(HttpResponse(401, "https://avitec.soluticgt.com/index.php/app_files/view_cacheable/18", ""))
+    )
+
     @Test fun respuestaJsonNoEsLogin() = assertFalse(
-        PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/items/item_search?term=x", "[]"))
+        PosEndpoints.isSessionExpired(HttpResponse(200, "https://avitec.soluticgt.com/index.php/items/item_search?term=x", "[]"))
     )
 
     @Test fun laPaginaDeInicioNoEsLogin() = assertFalse(
-        PosEndpoints.isLoginPage(HttpResponse(200, "https://avitec.soluticgt.com/index.php/home", "<h1>Bienvenido</h1>"))
+        PosEndpoints.isSessionExpired(HttpResponse(200, "https://avitec.soluticgt.com/index.php/home", "<h1>Bienvenido</h1>"))
     )
 
     @Test fun detalleUsaGetInfoConElId() =
