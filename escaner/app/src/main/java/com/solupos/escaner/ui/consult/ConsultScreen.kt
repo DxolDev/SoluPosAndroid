@@ -124,7 +124,7 @@ fun ConsultScreen(
     var text by remember { mutableStateOf("") }
     var interactions by remember { mutableIntStateOf(0) }
     /** Acción que espera el PIN: abrir Ajustes o cerrar la app. null = sin diálogo. */
-    var pinFor by remember { mutableStateOf<PinAction?>(null) }
+    var askPin by remember { mutableStateOf(false) }
     val permission = rememberPermissionState(android.Manifest.permission.CAMERA)
 
     LaunchedEffect(Unit) { if (!permission.status.isGranted) permission.launchPermissionRequest() }
@@ -166,9 +166,9 @@ fun ConsultScreen(
 
     Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
         Header(
-            onLongHold = { pinFor = PinAction.Settings },
-            onSettings = { pinFor = PinAction.Settings },
-            onClose = { pinFor = PinAction.Close }
+            onLongHold = { askPin = true },
+            onSettings = { askPin = true },
+            onClose = onCloseApp
         )
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().padding(16.dp),
@@ -228,13 +228,10 @@ fun ConsultScreen(
         ConsultState.Idle -> Unit
     }
 
-    pinFor?.let { action ->
-        PinDialog(pinStore = pinStore, onDismiss = { pinFor = null }, onOk = {
-            pinFor = null
-            when (action) {
-                PinAction.Settings -> onOpenSettings()
-                PinAction.Close -> onCloseApp()
-            }
+    if (askPin) {
+        PinDialog(pinStore = pinStore, onDismiss = { askPin = false }, onOk = {
+            askPin = false
+            onOpenSettings()
         })
     }
 }
@@ -285,7 +282,6 @@ private fun HeaderButton(icon: ImageVector, description: String, onClick: () -> 
 }
 
 /** Lo que se hace después de un PIN correcto. */
-private enum class PinAction { Settings, Close }
 
 @Composable
 private fun CameraArea(

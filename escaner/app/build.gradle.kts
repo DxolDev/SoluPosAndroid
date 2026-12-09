@@ -15,7 +15,7 @@ android {
         applicationId = "com.solupos.escaner"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = "1.0"
     }
 
